@@ -1,5 +1,5 @@
-import { chair, seats } from './seats.js'
-import { drawMap, drawView, resize, measurements, snapshot } from './theatre.js'
+import { seats } from './seats.js'
+import { drawView, resize, measurements, snapshot } from './theatre.js'
 const $ = (id) => document.getElementById(id)
 const icon = (name) =>
   `<svg aria-hidden="true"><use href="assets/icons.svg#${name}"/></svg>`
@@ -43,16 +43,19 @@ const booked =
   )
 const legend = {
   available: 'Available',
-  selected: 'Selected',
   booked: 'Booked',
+  selected: 'Selected',
 }
 $('legend').innerHTML = Object.keys(legend)
-  .map((k) => `<span><img src="${chair[k]}" alt="">${legend[k]}</span>`)
+  .map(
+    (k) => `<span class="${k}"><span class="sample"></span>${legend[k]}</span>`,
+  )
   .join('')
 for (const s of seats) {
   const b = (s.element = document.createElement('button'))
   b.className = 'seat'
-  b.innerHTML = '<img alt="" draggable="false">' + icon('check')
+  b.innerHTML = '<span>' + (s.col + 1) + '</span>' + icon('check')
+  b.style.setProperty('--delay', s.row * 27 + Math.abs(s.col - 8.5) * 7 + 'ms')
   b.onclick = () => openSeat(s)
   b.onpointerenter = (e) => {
     if (e.pointerType === 'mouse') tip(s)
@@ -123,28 +126,32 @@ function update() {
       s.id + ', ' + legend[state] + (s.booked ? '' : ', preview seat'),
     )
     b.setAttribute('aria-pressed', selected.has(s.id))
-    b.firstChild.src = chair[state]
+    b.dataset.state = state
     b.lastChild.style.display = selected.has(s.id) ? 'block' : 'none'
   }
   const list = [...selected].join(', ')
   $('selection').textContent = selected.size
-    ? (selected.size === 1 ? 'Seat ' : 'Seats ') + list
-    : 'Select your seats'
+    ? selected.size + ' seat' + (selected.size === 1 ? '' : 's')
+    : 'Per seat'
   $('selection').title = list
+  $('label').textContent = selected.size ? list : 'Select your seats'
+  $('label').title = list
   $('hint').lastElementChild.textContent = selected.size
-    ? 'Choose more seats or continue'
-    : 'Choose a seat for a 3D preview'
-  document.querySelector('.total b').textContent = money(selected.size * price)
+    ? 'Select more seats or continue'
+    : 'Tap a seat for a 3D preview'
+  $('label').classList.toggle('chosen', !!selected.size)
+  document.querySelector('.total b').textContent = money(
+    (selected.size || 1) * price,
+  )
   $('continue').disabled = !selected.size
 }
 function fit() {
   resize()
   if (active) drawView(active, look, lens)
-  else drawMap()
 }
 const reduced = matchMedia('(prefers-reduced-motion:reduce)')
 function fly(layer, frames, reverse = false) {
-  const duration = reduced.matches ? 0 : reverse ? 530 : 900
+  const duration = reduced.matches ? 0 : reverse ? 460 : 790
   const animation = layer.animate(frames, {
     duration,
     easing: 'cubic-bezier(.42,0,.25,1)',
@@ -183,6 +190,7 @@ function preview() {
 function openSeat(s) {
   if (s.booked) return
   finishZoom()
+  document.body.classList.remove('opening')
   const { layer, frames } = snapshot(s)
   active = s
   look = { x: 0, y: 0 }
@@ -194,8 +202,11 @@ function openSeat(s) {
   fly(layer, frames)
   if (!reduced.matches)
     $('theatre').animate(
-      [{ transform: 'translateY(-3%) scale(1.12)' }, { transform: 'none' }],
-      { duration: 750, delay: 290, easing: 'ease-out' },
+      [
+        { transform: 'translateY(2%) scale(.9)', opacity: 0.1 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: 570, delay: 240, fill: 'backwards', easing: 'ease-out' },
     )
   $('back').focus({ preventScroll: true })
 }
@@ -330,7 +341,7 @@ $('scale').onclick = () => {
  <label for="width">Preview width (cm)</label><input id="width" type="number" min="2" max="600" step="any" required value="${lens ? lens.width : ''}" placeholder="e.g. 32">
  <label for="distance">Eye distance (cm)</label><input id="distance" type="number" min="5" max="600" step="any" required value="${lens ? lens.distance : ''}" placeholder="e.g. 55">
  <button class="primary">Apply calibration</button></form><button id="defaultLens">Use wide view</button>
- <p>Model based on a 14 × 5.86 m screen, 1.22 m row spacing and 1.16 m seated eye height. Recalibrate after resizing.</p>`,
+ <p>Model based on a 14 × 5.86 m screen, 1.22 m row spacing with a wider aisle behind row C and 1.16 m seated eye height. Recalibrate after resizing.</p>`,
   )
   $('measure').onsubmit = (e) => {
     e.preventDefault()
@@ -446,8 +457,29 @@ $('mapZoom').onclick = () => {
   $('map').scrollLeft = (seats[8].map.x + seats[9].map.x - main.clientWidth) / 2
 }
 $('map').onscroll = () => {
-  if (!active) drawMap()
+  $('tooltip').hidden = true
+}
+const lightControls = document.querySelectorAll('[data-light]')
+for (const button of lightControls) {
+  button.onclick = () => {
+    const dimmed = document.body.classList.toggle('dim')
+    for (const control of lightControls) {
+      control.setAttribute('aria-pressed', dimmed)
+      control.title = dimmed ? 'Raise the house lights' : 'Dim the house lights'
+      control.setAttribute('aria-label', control.title)
+      control.innerHTML = icon(dimmed ? 'lightbulb-off' : 'lightbulb')
+    }
+    if (active) fit()
+  }
 }
 update()
 fit()
+if (!reduced.matches) {
+  document.body.classList.add('opening')
+  setTimeout(() => document.body.classList.remove('opening'), 1250)
+}
+// Image decoding may finish after an early click or on a slow connection.
+window.addEventListener('load', () => {
+  if (active) fit()
+})
 new ResizeObserver(fit).observe(main)
