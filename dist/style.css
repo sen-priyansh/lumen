@@ -489,7 +489,7 @@ h2 {
 [data-light] {
   width: 44px;
   padding: 0;
-  color: #ffc975;
+  color: #97c1ff;
 }
 [data-light][aria-pressed='true'] {
   color: #bbb;
@@ -518,13 +518,13 @@ body.view {
 }
 .glass,
 #dragHint {
-  background: #130d0cd9;
+  background: #070d1cde;
   border: 1px solid #ffffff30;
-  backdrop-filter: blur(18px);
+
   pointer-events: auto;
 }
 .glass:hover:enabled {
-  background: #2f2221ee;
+  background: #1d253bee;
 }
 #reset,
 #fullscreen,
@@ -1037,7 +1037,7 @@ dialog[open] {
 }
 
 body.view main {
-  background: #050306;
+  background: #050711;
 }
 @media (max-width: 700px) {
   .seat {
@@ -1056,4 +1056,50 @@ body.view main {
   #hint {
     font-size: 0.72rem;
   }
+}
+
+#theatre {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #050711;
+}
+#movie {
+  position: absolute;
+  top: 0;
+  left: 0;
+  object-fit: cover;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+#theatre:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 47%, #01051250);
+  pointer-events: none;
+}
+body.view footer {
+  background: #0c0f18;
+}
+#select:not(.remove) {
+  background: #4571f7;
+  box-shadow:
+    inset 0 1px #ffffff2b,
+    0 4px 24px #265bfa26;
+}
+#select:not(.remove):hover {
+  background: #5b84ff;
+}
+body:not(.view) #theatre.leaving {
+  display: block;
+  z-index: 2;
+  pointer-events: none;
+}
+#movie {
+  box-shadow: 0 0 53px #5486e875;
+}
+.flying {
+  will-change: transform, opacity;
 }

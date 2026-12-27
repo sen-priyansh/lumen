@@ -145,13 +145,15 @@ function update() {
   )
   $('continue').disabled = !selected.size
 }
+let previousSize = ''
 function fit() {
+  previousSize = main.clientWidth + 'x' + main.clientHeight
   resize()
   if (active) drawView(active, look, lens)
 }
 const reduced = matchMedia('(prefers-reduced-motion:reduce)')
 function fly(layer, frames, reverse = false) {
-  const duration = reduced.matches ? 0 : reverse ? 460 : 790
+  const duration = reverse ? 340 : 590
   const animation = layer.animate(frames, {
     duration,
     easing: 'cubic-bezier(.42,0,.25,1)',
@@ -191,7 +193,10 @@ function openSeat(s) {
   if (s.booked) return
   finishZoom()
   document.body.classList.remove('opening')
-  const { layer, frames } = snapshot(s)
+  const { layer, frames } = reduced.matches ? {} : snapshot(s)
+  const surface = $('theatre')
+  surface.classList.remove('leaving')
+  for (const animation of surface.getAnimations()) animation.cancel()
   active = s
   look = { x: 0, y: 0 }
   $('tooltip').hidden = true
@@ -199,15 +204,7 @@ function openSeat(s) {
   $('pov').hidden = $('povInfo').hidden = false
   preview()
   fit()
-  fly(layer, frames)
-  if (!reduced.matches)
-    $('theatre').animate(
-      [
-        { transform: 'translateY(2%) scale(.9)', opacity: 0.1 },
-        { transform: 'none', opacity: 1 },
-      ],
-      { duration: 570, delay: 240, fill: 'backwards', easing: 'ease-out' },
-    )
+  if (layer) fly(layer, frames)
   $('back').focus({ preventScroll: true })
 }
 function back() {
@@ -218,21 +215,13 @@ function back() {
   finishZoom()
   const s = active
   for (const animation of $('theatre').getAnimations()) animation.cancel()
-  const hold = document.createElement('canvas')
-  const surface = $('theatre')
-  hold.width = surface.width
-  hold.height = surface.height
-  hold.getContext('2d').drawImage(surface, 0, 0)
-  Object.assign(hold.style, {
-    position: 'fixed',
-    height: surface.clientHeight + 'px',
-    pointerEvents: 'none',
-    zIndex: 2,
+  // Fade the existing compositor layers instead of copying their pixels.
+  const theatre = $('theatre')
+  const transition = theatre.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: reduced.matches ? 0 : 245,
   })
-  document.body.append(hold)
-  hold.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: reduced.matches ? 0 : 375,
-  }).onfinish = () => hold.remove()
+  theatre.classList.add('leaving')
+  transition.onfinish = () => theatre.classList.remove('leaving')
   active = null
   document.body.classList.remove('view')
   $('pov').hidden = $('povInfo').hidden = true
@@ -245,8 +234,8 @@ function back() {
   ) {
     map.scrollLeft = s.map.x - map.clientWidth / 2
   }
-  const { layer, frames } = snapshot(s)
-  fly(layer, frames, true)
+  const { layer, frames } = reduced.matches ? {} : snapshot(s)
+  if (layer) fly(layer, frames, true)
   s.element.focus({ preventScroll: true })
 }
 function browse(direction) {
@@ -292,7 +281,9 @@ $('fullscreen').onclick = async () => {
   } else document.body.classList.toggle('immersive')
 }
 $('pov').onpointerdown = (e) => {
-  if (e.target.closest('button') || zoom) return
+  if (e.target.closest('button')) return
+  finishZoom()
+  for (const animation of $('theatre').getAnimations()) animation.cancel()
   drag = { x: e.clientX, y: e.clientY, look }
   $('pov').setPointerCapture(e.pointerId)
   $('pov').classList.add('drag')
@@ -301,12 +292,20 @@ function pan(x, y) {
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n))
   look = { x: clamp(x, -0.54, 0.54), y: clamp(y, -0.52, 0.49) }
   $('dragHint').style.opacity = 0
+  if (drag.pending) return
+  drag.pending = true
   cancelAnimationFrame(frame)
-  frame = requestAnimationFrame(() => drawView(active, look, lens, true))
+  frame = requestAnimationFrame(() => {
+    if (!active || !drag) return
+    drag.pending = false
+    drawView(active, look, lens, true)
+  })
 }
 $('pov').onpointermove = (e) => {
   if (!drag) return
-  const f = main.offsetWidth * (lens ? lens.distance / lens.width : 0.54)
+  const f = lens
+    ? (main.offsetWidth * lens.distance) / lens.width
+    : Math.min(main.offsetWidth * 0.54, main.offsetHeight * 1.14)
   pan(
     drag.look.x + (drag.x - e.clientX) / f,
     drag.look.y + (e.clientY - drag.y) / f,
@@ -482,4 +481,7 @@ if (!reduced.matches) {
 window.addEventListener('load', () => {
   if (active) fit()
 })
-new ResizeObserver(fit).observe(main)
+new ResizeObserver(() => {
+  const key = main.clientWidth + 'x' + main.clientHeight
+  if (key !== previousSize) fit()
+}).observe(main)
