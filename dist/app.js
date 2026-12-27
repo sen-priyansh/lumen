@@ -46,11 +46,6 @@ const legend = {
   booked: 'Booked',
   selected: 'Selected',
 }
-$('legend').innerHTML = Object.keys(legend)
-  .map(
-    (k) => `<span class="${k}"><span class="sample"></span>${legend[k]}</span>`,
-  )
-  .join('')
 for (const s of seats) {
   const b = (s.element = document.createElement('button'))
   b.className = 'seat'
@@ -88,7 +83,7 @@ for (const s of seats) {
 function tip(s) {
   const t = $('tooltip')
   const [dist, angle] = measurements(s)
-  t.textContent = s.id + ' · ' + dist + 'm · ' + angle + '°'
+  t.textContent = s.id + ' · ' + dist + 'm · ' + angle + '°  ·'
   t.hidden = false
   t.style.left =
     Math.max(
@@ -103,11 +98,8 @@ function update() {
   const taken = bookings
     .filter((b) => b.date === show.date && b.time === show.time)
     .flatMap((b) => b.seats)
-  $('date').firstElementChild.nextElementSibling.innerHTML =
-    (day === 0 ? 'Today, ' : '') +
-    show.date.slice(0, -5) +
-    '<i></i>' +
-    show.time
+  $('date').textContent = show.time
+  $('date').title = show.date + ' · Change showtime'
   for (const s of seats) {
     s.booked =
       booked.includes(seats[(s.index + 144 + offset) % 144].id) ||
@@ -125,17 +117,7 @@ function update() {
     )
     b.setAttribute('aria-pressed', selected.has(s.id))
     b.dataset.state = state
-    b.classList.toggle('sweetSeat', !s.booked && ['E9', 'E10'].includes(s.id))
   }
-  const list = [...selected].join(', ')
-  $('selection').textContent = selected.size
-    ? selected.size + ' seat' + (selected.size === 1 ? '' : 's')
-    : '0 seats'
-  $('selection').title = list
-  $('label').textContent = selected.size ? list : 'Select your seats'
-  $('label').title = list
-  $('label').classList.toggle('chosen', !!selected.size)
-  document.querySelector('.total b').textContent = money(selected.size * price)
   syncSeat()
 }
 const reduced = matchMedia('(prefers-reduced-motion:reduce)')
@@ -156,17 +138,15 @@ function syncSeat() {
 function preview() {
   const [dist, angle] = measurements(active)
   $('current').textContent = 'Seat ' + active.id
-  $('stats').textContent = '·  ' + dist + 'm  ·  ' + angle + '°'
-  $('seatName').textContent = 'Seat ' + active.id + ' · ₹350'
+  $('stats').textContent = '·  ' + dist + 'm  ·  ' + angle + '°  ·'
   for (const seat of seats)
-    seat.element.classList.toggle('current', seat === active)
-  $('select').disabled = active.booked
-  $('continue').disabled = active.booked && !selected.size
-  $('continue').innerHTML =
-    (selected.size ? 'Continue' : 'Select seat') + icon('chevron-right')
-  const remove = selected.has(active.id)
-  $('select').textContent = remove ? 'Remove seat' : 'Select seat'
-  $('select').classList.toggle('remove', remove)
+    seat.element.classList.toggle('current', seat === active && !seat.booked)
+  $('continue').disabled = active.booked
+  $('continue').textContent = active.booked
+    ? 'Sold out'
+    : selected.size
+      ? 'Continue'
+      : 'Book Seat'
   $('scale').lastElementChild.textContent = lens ? 'Calibrated' : 'Calibrate'
   $('scale').setAttribute(
     'aria-label',
@@ -174,19 +154,17 @@ function preview() {
   )
   $('prev').disabled = !seats.slice(0, active.index).some((s) => !s.booked)
   $('next').disabled = !seats.slice(active.index + 1).some((s) => !s.booked)
-  $('dragHint').style.opacity = 1
 }
-function mode(value) {
-  document.body.dataset.mode = value
-  for (const b of document.querySelectorAll('button[data-mode]'))
-    b.setAttribute('aria-pressed', b.dataset.mode === value)
-  const inspector = $('select').parentElement
-  if (value === 'view') main.append(inspector)
-  else document.querySelector('aside').append(inspector)
-  fit()
+$('toggle').onclick = () => {
+  const closed = document.querySelector('aside').classList.toggle('closed')
+  $('chart').inert = closed
+  $('toggle').setAttribute('aria-expanded', !closed)
+  $('toggle').innerHTML = icon(closed ? 'armchair' : 'chevron-down')
+  $('toggle').title = $('toggle').ariaLabel = closed
+    ? 'Show seat map'
+    : 'Collapse seat map'
+  $('tooltip').hidden = true
 }
-for (const b of document.querySelectorAll('button[data-mode]'))
-  b.onclick = () => mode(b.dataset.mode)
 function openSeat(s) {
   if (s.booked) return
   $('tooltip').hidden = true
@@ -224,23 +202,16 @@ function browse(direction) {
 }
 $('prev').onclick = () => browse(-1)
 $('next').onclick = () => browse(1)
-$('select').onclick = () => {
-  if (active.booked) return
-  selected.has(active.id) ? selected.delete(active.id) : selected.add(active.id)
-  update()
-}
 $('reset').onclick = () => {
   look = { x: 0, y: 0 }
   fit()
 }
 function immersive(on) {
   document.body.classList.toggle('immersive', on)
+  const label = on ? 'Exit Fullscreen' : 'Fullscreen'
   $('fullscreen').innerHTML =
-    icon(on ? 'minimize' : 'maximize') +
-    '<span>' +
-    (on ? 'Exit Fullscreen' : 'Fullscreen Theater') +
-    '</span>'
-  $('fullscreen').ariaLabel = on ? 'Exit Fullscreen' : 'Fullscreen Theater'
+    icon(on ? 'minimize' : 'maximize') + '<span>' + label + '</span>'
+  $('fullscreen').title = $('fullscreen').ariaLabel = label
   fit()
 }
 document.onfullscreenchange = () => immersive(!!document.fullscreenElement)
@@ -263,7 +234,7 @@ $('pov').onpointerdown = (e) => {
 function pan(x, y) {
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n))
   look = { x: clamp(x, -0.54, 0.54), y: clamp(y, -0.52, 0.49) }
-  $('dragHint').style.opacity = 0
+
   if (drag.pending) return
   drag.pending = true
   cancelAnimationFrame(frame)
@@ -294,7 +265,8 @@ window.onkeydown = (e) => {
   if (e.defaultPrevented) return
   if (e.key === 'Escape') {
     if (document.body.classList.contains('immersive')) immersive(false)
-    else mode('split')
+    else if (!document.querySelector('aside').classList.contains('closed'))
+      $('toggle').click()
   }
   if (e.key === 'ArrowLeft') browse(-1)
   if (e.key === 'ArrowRight') browse(1)
@@ -384,13 +356,27 @@ function pass(b) {
  </div></div>`
 }
 $('continue').onclick = () => {
-  if (!selected.size) return $('select').click()
-  const order = { ...show, seats: [...selected] }
+  const order = { ...show, seats: [...new Set([...selected, active.id])] }
   dialog(
     'Review booking',
     pass(order) +
-      '<small>This is a demo. No payment will be taken.</small><button class="primary" id="confirm">Confirm booking</button>',
+      '<small>This is a demo. No payment will be taken.</small><div class="row"><button id="add">Add another seat</button><button id="clear">Clear selection</button></div><button class="primary" id="confirm">Confirm booking</button>',
   )
+  $('clear').onclick = () => {
+    selected.clear()
+    update()
+    modal.close()
+  }
+  $('add').onclick = () => {
+    selected.add(active.id)
+    modal.close()
+    update()
+    const next = seats
+      .slice(active.index + 1)
+      .concat(seats.slice(0, active.index))
+      .find((s) => !s.booked && !selected.has(s.id))
+    if (next) openSeat(next)
+  }
   $('confirm').onclick = () => {
     bookings.unshift(order)
     let saved = true
@@ -423,37 +409,23 @@ $('tickets').onclick = () => {
   )
   if ($('choose')) $('choose').onclick = () => modal.close()
 }
-$('mapZoom').onclick = () => {
-  const expanded = $('map').classList.toggle('large')
-  $('mapZoom').setAttribute('aria-pressed', expanded)
-  $('mapZoom').innerHTML =
-    icon(expanded ? 'minus' : 'plus') +
-    (expanded ? 'Fit seats' : 'Enlarge seats')
+const light = document.querySelector('[data-light]')
+function lights() {
+  const dim = document.body.classList.contains('dim')
+  light.innerHTML =
+    icon(dim ? 'lightbulb-off' : 'lightbulb') +
+    (dim ? 'Raise lights' : 'Dim lights')
+}
+light.onclick = () => {
+  document.body.classList.toggle('dim')
+  lights()
   fit()
-  $('map').scrollLeft =
-    (seats[8].map.x + seats[9].map.x - $('map').clientWidth) / 2
 }
-$('map').onscroll = () => {
-  $('tooltip').hidden = true
-}
-const lightControls = document.querySelectorAll('[data-light]')
-for (const button of lightControls) {
-  button.onclick = () => {
-    const dimmed = document.body.classList.toggle('dim')
-    for (const control of lightControls) {
-      control.setAttribute('aria-pressed', dimmed)
-      control.title = dimmed ? 'Raise the house lights' : 'Dim the house lights'
-      control.setAttribute('aria-label', control.title)
-      control.innerHTML = icon(dimmed ? 'lightbulb-off' : 'lightbulb')
-    }
-    if (active) fit()
-  }
-}
+lights()
+$('menu').onclick = () => $('menu').hidePopover()
 active = seats.find((s) => s.id === 'E9')
 update()
-if (!active.booked && active.id === 'E9') selected.add(active.id)
-update()
-mode('split')
+fit()
 const observer = new ResizeObserver(fit)
 observer.observe(main)
 observer.observe($('map'))

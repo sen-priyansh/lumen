@@ -6,7 +6,7 @@ Serve the dist folder over HTTP. There is no build step.
 python3 -m http.server 5173 --directory dist --bind 127.0.0.1
 ```
 
-Open [the local demo](http://127.0.0.1:5173). Split Demo starts with E9 selected when available. Click an available seat to preview it, drag to look around and use Select seat to add it to the booking. Use the adjacent-seat controls to compare available seats. Demo bookings live in the current browser's local storage under `lumen-tickets`. There is no payment service or live inventory.
+Open [the local demo](http://127.0.0.1:5173). The theatre starts at E9 when available. Choose a seat, drag to look around and use Book Seat to review it or add more seats. Click LUMEN for tickets, calibration and lighting. Use the adjacent-seat controls to compare available seats. Demo bookings live in the current browser's local storage under `lumen-tickets`. There is no payment service or live inventory.
 
 ## Model
 

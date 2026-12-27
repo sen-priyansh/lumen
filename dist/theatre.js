@@ -34,20 +34,15 @@ export function resize() {
   const width = map.clientWidth,
     height = map.clientHeight
   if (!width) return
-  const zoomed = map.classList.contains('large')
-  const pitch = Math.min(
-    48,
-    zoomed ? 38 : (width - 6) / 22.25,
-    (height - 57) / 9,
-  )
-  const gap = Math.min((height - 60) / 9, pitch * 1.52)
+  const pitch = Math.min((width - 3) / 22.25, (height - 40) / 8.95)
+  const gap = (height - 44) / 9
   const planWidth = Math.max(width, pitch * 22.25)
   const size = Math.min(pitch * 0.87, gap * 0.88)
-  const y0 = (height - 7.8 * gap) / 2 + 31
+  const y0 = (height - 7.8 * gap) / 2 + 16
   const screen = document.getElementById('screen')
   screen.style.width = Math.min(width * 0.81, pitch * 17) + 'px'
-  screen.style.top = Math.max(0, (y0 - gap / 2 - 57) * 0.65) + 'px'
-  map.style.setProperty('--num', Math.max(8, Math.min(15, size * 0.52)) + 'px')
+  screen.style.top = Math.max(0, (y0 - gap / 2 - 41) * 0.65) + 'px'
+  map.style.setProperty('--num', Math.max(7, Math.min(15, size * 0.52)) + 'px')
   for (const s of seats) {
     const x = planWidth * 0.5 + (s.col - 8.5 + 1.04 * s.side) * pitch
     const y =
@@ -110,7 +105,7 @@ function camera(s, look, lens) {
   const pitch =
     Math.atan2(base + sh / 2 - eye, Math.hypot(s.x, z)) +
     look.y -
-    (lens ? 0 : 0.089)
+    (lens ? 0 : 0.124)
   const sy = Math.sin(yaw),
     cy = Math.cos(yaw),
     sp = Math.sin(pitch),
@@ -118,6 +113,8 @@ function camera(s, look, lens) {
   const focal = lens
     ? (w * lens.distance) / lens.width
     : Math.min(w * 0.59, h * 0.99)
+  const centerY =
+    !lens && h > w * 1.22 ? Math.max(h * 0.31, (h - 275) / 2) : h / 2
   function project(x, y, depth) {
     const dx = x - s.x,
       dy = y - eye,
@@ -127,7 +124,7 @@ function camera(s, look, lens) {
     const scale = focal / Math.max(0.025, d)
     return [
       w / 2 + (dx * cy - dz * sy) * scale,
-      h / 2 - (dy * cp - forward * sp) * scale,
+      centerY - (dy * cp - forward * sp) * scale,
       d,
       scale,
     ]
@@ -142,7 +139,7 @@ function camera(s, look, lens) {
       const d = forward * cp + dy * sp
       return [
         w * 0.5 * d + focal * (dx * cy - z * sy),
-        h * 0.5 * d - focal * (dy * cp - forward * sp),
+        centerY * d - focal * (dy * cp - forward * sp),
         d,
       ]
     }
