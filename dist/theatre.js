@@ -19,7 +19,7 @@ export function resize() {
   const main = document.querySelector('main')
   w = main.clientWidth
   h = main.clientHeight
-  if (document.body.classList.contains('view')) {
+  if (w && h) {
     // Cap raster work on large monitors. The projected film remains at native resolution.
     ratio = Math.min(1.6, devicePixelRatio, Math.sqrt(2200000 / (w * h)))
     if (
@@ -30,27 +30,30 @@ export function resize() {
       canvas.height = Math.round(h * ratio)
     }
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
-    return
   }
-  const phone = w <= 700
-  const zoomed = map.classList.contains('large') && phone
+  const width = map.clientWidth,
+    height = map.clientHeight
+  if (!width) return
+  const zoomed = map.classList.contains('large')
   const pitch = Math.min(
-    51,
-    zoomed ? 42 : (w - 16) / 22.5,
-    h * (phone ? 0.093 : 0.091),
+    48,
+    zoomed ? 38 : (width - 6) / 22.25,
+    (height - 57) / 9,
   )
-  const gap = Math.min(h * (phone ? 0.078 : 0.089), phone ? 49 : pitch * 1.02)
-  const planWidth = Math.max(w, pitch * 22.4)
-  const size = Math.min(pitch * (phone ? 0.89 : 0.775), gap * 0.81)
-  const center = (h - (phone ? 37 : 0)) / 2 + Math.min(h * 0.076, 48)
-  const y0 = center - gap * 3.89
+  const gap = Math.min((height - 60) / 9, pitch * 1.52)
+  const planWidth = Math.max(width, pitch * 22.25)
+  const size = Math.min(pitch * 0.87, gap * 0.88)
+  const y0 = (height - 7.8 * gap) / 2 + 31
   const screen = document.getElementById('screen')
-  screen.style.width = Math.min(pitch * 14, w * 0.76) + 'px'
-  screen.style.top = Math.max(1, (y0 - gap * 0.5) * 0.36 - 16) + 'px'
-  map.style.setProperty('--num', Math.max(9, Math.min(15, size * 0.402)) + 'px')
+  screen.style.width = Math.min(width * 0.81, pitch * 17) + 'px'
+  screen.style.top = Math.max(0, (y0 - gap / 2 - 57) * 0.65) + 'px'
+  map.style.setProperty('--num', Math.max(8, Math.min(15, size * 0.52)) + 'px')
   for (const s of seats) {
-    const x = planWidth * 0.5 + (s.col - 8.5 + 1.19 * s.side) * pitch
-    const y = y0 + gap * (s.row + (s.row >= 3 ? 0.77 : 0))
+    const x = planWidth * 0.5 + (s.col - 8.5 + 1.04 * s.side) * pitch
+    const y =
+      y0 +
+      gap * (0.36 - 0.007 * s.x * s.x) +
+      gap * (s.row + (s.row >= 3 ? 0.77 : 0))
     s.map = { x, y, size, gap }
     Object.assign(s.element.style, {
       left: x + 'px',
@@ -60,7 +63,7 @@ export function resize() {
     })
     if (s.label)
       Object.assign(s.label.style, {
-        left: x + Math.sign(s.x) * pitch * 1.1 + 'px',
+        left: x + Math.sign(s.x) * pitch * 0.99 + 'px',
         top: y + 'px',
       })
   }
@@ -104,14 +107,17 @@ function camera(s, look, lens) {
   const eye = s.y + 1.16,
     z = s.z - 0.14
   const yaw = Math.atan2(-s.x, z) + look.x
-  const pitch = Math.atan2(base + sh / 2 - eye, Math.hypot(s.x, z)) + look.y
+  const pitch =
+    Math.atan2(base + sh / 2 - eye, Math.hypot(s.x, z)) +
+    look.y -
+    (lens ? 0 : 0.089)
   const sy = Math.sin(yaw),
     cy = Math.cos(yaw),
     sp = Math.sin(pitch),
     cp = Math.cos(pitch)
   const focal = lens
     ? (w * lens.distance) / lens.width
-    : Math.min(w * 0.54, h * 1.14)
+    : Math.min(w * 0.59, h * 0.99)
   function project(x, y, depth) {
     const dx = x - s.x,
       dy = y - eye,
@@ -300,7 +306,7 @@ function room(P, s) {
     ],
     '#080c16',
   )
-  strip([-7.4, 0.43, 0.1], [7.4, 0.43, 0.1], '#3959a6', 1.5)
+  strip([-7.4, 0.43, 0.1], [7.4, 0.43, 0.1], '#edb964', 1.5)
   const glow = P(0, 0, 1)
   halo(glow[0], glow[1], glow[3] * 9, glow[3] * 1.7, '#4267ab59')
 }
@@ -345,7 +351,7 @@ function seatBack(s, P, lit, moving) {
       a[1] - width * 0.03,
       a[0],
       a[1] + width * 0.58,
-      ['#647bae', '#253e6f', '#152647', '#0c1832', '#070c17'],
+      [lit ? '#83bded' : '#cda878', '#253e6f', '#152647', '#0c1832', '#070c17'],
     )
     c.fill()
     c.strokeStyle = '#070c1c'
@@ -419,8 +425,8 @@ function seatBack(s, P, lit, moving) {
     b[0] * 0.014 + a[0] * 0.986,
     a[1] + width * 0.58,
     lit
-      ? ['#809de1', '#365898', '#1c3262', '#0f1c3d', '#080e1c']
-      : ['#7386b2', '#314370', '#162444', '#10182c', '#080b14'],
+      ? ['#9bdfff', '#365898', '#1c3262', '#0f1c3d', '#080e1c']
+      : ['#ffd294', '#364f84', '#162444', '#10182c', '#080b14'],
   )
   c.fill()
   c.lineWidth = Math.max(1, width * 0.005)
@@ -454,107 +460,24 @@ export function drawView(s, look, lens, moving = false) {
     c.fillStyle = '#010513bf'
     c.fillRect(0, 0, w, h)
   }
+  for (const side of [-1, 1]) {
+    const [x, y, , k] = P(side * 7, 5, 0.2)
+    halo(x, y, k * 4, k * 6, side < 0 ? '#ffa92c47' : '#7cbeff4d')
+  }
+  const [x, y, , k] = P(0, 7.45, 0.2)
+  halo(x, y, k * 9, k * 2.9, '#ffd68150')
   projectFilm()
   const visible = seats.filter(
-    (seat) => seat.row < s.row && P(seat.x, seat.y + 1, seat.z)[2] > 0.08,
+    (seat) =>
+      seat.z < s.z - 0.72 &&
+      seat.row < Math.ceil(s.row) &&
+      P(seat.x, seat.y + 1, seat.z)[2] > 0.08,
   )
   visible.sort(
     (a, b) =>
       Math.hypot(b.x - s.x, b.z - s.z) - Math.hypot(a.x - s.x, a.z - s.z),
   )
   for (const seat of visible) {
-    seatBack(seat, P, !seat.booked, moving)
+    seatBack(seat, P, seat.x > 0, moving)
   }
-}
-
-// Keep a composited copy of the flat plan while moving into the preview.
-export function snapshot(s) {
-  const chart = document.querySelector('#chart')
-  // One texture for the zoom avoids re-rasterizing 144 buttons as they grow.
-  const layer = document.createElement('canvas')
-  const box = chart.getBoundingClientRect()
-  const scroll = map.scrollLeft
-  const x = s.map.x - scroll,
-    y = s.map.y
-  const density = Math.min(devicePixelRatio, 1.5)
-  layer.width = Math.round(box.width * density)
-  layer.height = Math.round(box.height * density)
-  layer.className = 'flying'
-  layer.setAttribute('aria-hidden', 'true')
-  Object.assign(layer.style, {
-    top: box.y + 'px',
-    height: box.height + 'px',
-    transformOrigin: x + 'px ' + y + 'px',
-  })
-  const g = layer.getContext('2d', { alpha: false })
-  g.scale(density, density)
-  g.fillStyle = '#0d1017'
-  g.fillRect(0, 0, box.width, box.height)
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  const arc = document.getElementById('screen').getBoundingClientRect()
-  const top = arc.top - box.top
-  g.beginPath()
-  g.moveTo(arc.left, top + arc.height * 0.4)
-  g.quadraticCurveTo(
-    box.width / 2,
-    top - arc.height * 0.29,
-    arc.right,
-    top + arc.height * 0.4,
-  )
-  g.strokeStyle = '#a2d9ff'
-  g.lineWidth = 3
-  g.stroke()
-  const sheen = g.createLinearGradient(0, top, 0, top + arc.height)
-  sheen.addColorStop(0, '#81ccff3d')
-  sheen.addColorStop(1, '#73bfff00')
-  g.lineTo(arc.right - arc.width * 0.05, top + arc.height)
-  g.lineTo(arc.left + arc.width * 0.05, top + arc.height)
-  g.fillStyle = sheen
-  g.fill()
-  g.font = '600 11px DM'
-  g.fillStyle = '#b4d5ed'
-  g.fillText('S C R E E N', box.width / 2, top + arc.height * 0.54)
-  g.font = '500 ' + map.style.getPropertyValue('--num') + ' DM'
-  g.lineWidth = 1
-  for (const seat of seats) {
-    const { x: cx, y: cy, size } = seat.map
-    const px = cx - scroll
-    if (px < -size || px > box.width + size) continue
-    const chosen = seat.element.dataset.state === 'selected'
-    const highlight = seat === s || chosen
-    g.beginPath()
-    g.roundRect(px - size / 2, cy - size / 2, size, size, size * 0.15)
-    if (seat.booked || highlight) {
-      g.fillStyle = highlight ? '#69dfbb' : '#292d37'
-      g.fill()
-    } else {
-      g.strokeStyle = '#4bb799'
-      g.stroke()
-    }
-    g.fillStyle = highlight ? '#092d23' : seat.booked ? '#757b89' : '#69dfbb'
-    g.fillText(chosen ? '✓' : seat.col + 1, px, cy + 1)
-    if (seat.label) {
-      g.fillStyle = '#a1a9b8'
-      g.fillText(seat.letter, parseFloat(seat.label.style.left) - scroll, cy)
-    }
-  }
-  document.body.append(layer)
-  const dx = box.width * 0.5 - x,
-    dy = innerHeight * 0.48 - box.y - y
-  const frames = [
-    { transform: 'scale(1)', opacity: 1 },
-    {
-      transform:
-        'translate(' + dx * 0.75 + 'px,' + dy * 0.75 + 'px) scale(2.35)',
-      opacity: 1,
-      offset: 0.4,
-    },
-    {
-      transform: 'translate(' + dx + 'px,' + dy + 'px) scale(8)',
-      opacity: 0,
-      offset: 1,
-    },
-  ]
-  return { frames, layer }
 }

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0e0b0b" />
+    <meta name="theme-color" content="#05070d" />
     <title>Lumen Cinema • Interstellar</title>
     <link rel="icon" href="assets/mark.svg" />
     <link
@@ -19,143 +19,164 @@
     <link rel="preload" as="image" href="assets/orbit.webp" />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <header>
-      <div class="banner" aria-hidden="true"></div>
-      <div class="nav">
-        <div class="brand"><img alt="" src="assets/mark.svg" />LUMEN</div>
-        <button id="tickets" aria-label="My tickets">
-          <svg><use href="assets/icons.svg#tickets" /></svg>My tickets
+  <body data-mode="split">
+    <nav>
+      <div class="brand"><img src="assets/mark.svg" alt="" />LUMEN</div>
+      <div class="modes">
+        <button data-mode="split">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <path d="M14 4v16" /></svg
+          >Split Demo</button
+        ><button data-mode="map">
+          <svg aria-hidden="true"><use href="assets/icons.svg#armchair" /></svg>
+          Seat Map</button
+        ><button data-mode="view">
+          <svg aria-hidden="true"><use href="assets/icons.svg#eye" /></svg> 3D
+          POV
         </button>
       </div>
-      <div class="film">
-        <h1>Interstellar <span class="format">IMAX</span></h1>
-        <div class="details">
-          <div class="location">
-            <svg><use href="assets/icons.svg#map-pin" /></svg>Lumen Cinemas,
-            Mumbai <i></i> Screen 01
-          </div>
-          <button id="date">
-            <svg><use href="assets/icons.svg#calendar-days" /></svg><span></span
-            ><svg><use href="assets/icons.svg#chevron-down" /></svg>
-          </button>
-        </div>
+      <button id="tickets">
+        <svg aria-hidden="true"><use href="assets/icons.svg#tickets" /></svg> My
+        tickets
+      </button>
+    </nav>
+    <header>
+      <h1>Interstellar <span class="format">IMAX</span></h1>
+      <div class="details">
+        <span
+          ><svg aria-hidden="true"><use href="assets/icons.svg#map-pin" /></svg>
+          Lumen Cinemas, Mumbai <i></i> Screen 01</span
+        ><button id="date">
+          <svg aria-hidden="true">
+            <use href="assets/icons.svg#calendar-days" /></svg
+          ><span></span
+          ><svg aria-hidden="true">
+            <use href="assets/icons.svg#chevron-down" />
+          </svg>
+        </button>
       </div>
     </header>
-    <main>
-      <div id="theatre" aria-hidden="true">
-        <canvas id="room"></canvas>
-        <img id="movie" src="assets/orbit.webp" alt="" draggable="false" />
-      </div>
-      <div id="chart">
-        <div id="screen">
-          <svg viewBox="0 0 700 55" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
-                <stop stop-color="#81ccff" stop-opacity=".24" />
-                <stop offset="1" stop-color="#73bfff" stop-opacity="0" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M2 22Q350 -16 698 22L660 55H40Z"
-              stroke="none"
-              fill="url(#glow)"
-            />
-            <path
-              d="M2 22Q350 -16 698 22"
-              stroke="#a2d9ff"
-              stroke-width="3"
-              fill="none"
-            />
-          </svg>
-          <span>Screen</span>
+    <div class="stage">
+      <main>
+        <div id="theatre">
+          <canvas id="room"></canvas
+          ><img
+            id="movie"
+            src="assets/orbit.webp"
+            alt="Interstellar on the cinema screen"
+            draggable="false"
+          />
         </div>
-        <div id="map" role="group" aria-label="Seat map"></div>
-        <button id="mapZoom" aria-pressed="false">
-          <svg><use href="assets/icons.svg#plus" /></svg>Enlarge seats
-        </button>
-      </div>
-      <div id="tooltip" hidden></div>
-      <section id="pov" hidden aria-label="Seat preview">
-        <div class="pov-top">
-          <button class="glass" id="back">
-            <svg><use href="assets/icons.svg#chevron-left" /></svg>Seat map
-          </button>
-          <div class="spacer"></div>
-          <button
-            class="glass"
-            data-light
-            aria-label="Dim the house lights"
-            title="Dim the house lights"
-            aria-pressed="false"
-          >
-            <svg><use href="assets/icons.svg#lightbulb" /></svg>
-          </button>
-          <button class="glass" id="scale">
-            <svg><use href="assets/icons.svg#ruler" /></svg
-            ><span>Calibrate</span>
-          </button>
-          <button
-            class="glass"
-            id="reset"
-            aria-label="Recenter view"
-            title="Recenter view"
-          >
-            <svg><use href="assets/icons.svg#focus" /></svg>
-          </button>
-          <button
-            class="glass"
-            id="fullscreen"
-            aria-label="Toggle fullscreen"
-            title="Toggle fullscreen"
-          >
-            <svg><use href="assets/icons.svg#maximize" /></svg>
+        <div id="pov">
+          <div class="tools">
+            <strong
+              ><svg aria-hidden="true">
+                <use href="assets/icons.svg#scan-eye" />
+              </svg>
+              Theater POV</strong
+            ><button data-light aria-label="Dim the house lights">
+              <svg aria-hidden="true">
+                <use href="assets/icons.svg#lightbulb" />
+              </svg></button
+            ><button id="fullscreen">
+              <svg aria-hidden="true">
+                <use href="assets/icons.svg#maximize" />
+              </svg>
+              <span>Fullscreen Theater</span>
+            </button>
+          </div>
+          <div id="dragHint">
+            <svg aria-hidden="true"><use href="assets/icons.svg#move" /></svg>
+            Drag to look around
+          </div>
+          <div class="hud">
+            <strong id="current"></strong><span id="stats"></span
+            ><button id="scale">
+              <svg aria-hidden="true"><use href="assets/icons.svg#ruler" /></svg
+              ><span>Calibrate</span></button
+            ><button id="reset" title="Reset view">
+              <svg aria-hidden="true">
+                <use href="assets/icons.svg#rotate-ccw" /></svg
+              ><span>Reset</span></button
+            ><button id="prev" aria-label="Previous seat">
+              <svg aria-hidden="true">
+                <use href="assets/icons.svg#chevron-left" />
+              </svg>
+              Prev</button
+            ><button id="next" aria-label="Next seat">
+              Next
+              <svg aria-hidden="true">
+                <use href="assets/icons.svg#chevron-right" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </main>
+      <aside>
+        <div class="heading">
+          <strong
+            ><svg aria-hidden="true">
+              <use href="assets/icons.svg#armchair" />
+            </svg>
+            Seat Map</strong
+          ><button id="mapZoom">
+            <svg aria-hidden="true"><use href="assets/icons.svg#plus" /></svg>
+            Enlarge seats
           </button>
         </div>
-        <div id="dragHint">
-          <svg><use href="assets/icons.svg#move" /></svg>Drag to look around
+        <div id="chart">
+          <div id="screen">
+            <svg viewBox="0 0 400 50" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="rim">
+                  <stop stop-color="#38bdf8" />
+                  <stop offset=".18" stop-color="#f59e0b" />
+                  <stop offset=".5" stop-color="#ffefb3" />
+                  <stop offset=".85" stop-color="#ffb934" />
+                  <stop offset="1" stop-color="#c084fc" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M2 24 Q200 -18 398 24"
+                stroke="url(#rim)"
+                stroke-width="3"
+                fill="none"
+              /></svg
+            >SCREEN
+          </div>
+          <div id="map"></div>
+          <div id="tooltip" hidden></div>
         </div>
-      </section>
-    </main>
+        <div class="sweet"><em></em>Sweet spot <i></i> E9 &amp; E10</div>
+        <div class="inspect">
+          <div><small>PREVIEWING</small><strong id="seatName"></strong></div>
+          <button id="select"></button>
+        </div>
+      </aside>
+    </div>
     <footer>
-      <div class="choiceInfo">
-        <h2 id="label">Select your seats</h2>
-        <span id="hint"
-          ><svg><use href="assets/icons.svg#eye" /></svg
-          ><span>Tap a seat for a 3D preview</span></span
-        >
+      <div class="summary">
+        <svg aria-hidden="true"><use href="assets/icons.svg#ticket" /></svg>
+        <div><span id="selection"></span><strong id="label"></strong></div>
       </div>
       <div id="legend"></div>
-      <div class="total" aria-live="polite">
-        <small id="selection"></small><b>₹0</b>
-      </div>
-      <button class="primary" disabled id="continue">
-        <svg><use href="assets/icons.svg#ticket" /></svg>Continue
-      </button>
-      <div id="povInfo" hidden>
-        <div class="seatInfo">
-          <h2></h2>
-          <div id="stats"></div>
-        </div>
-        <div class="browse">
-          <button
-            id="prev"
-            title="Previous available seat"
-            aria-label="Previous available seat"
-          >
-            <svg><use href="assets/icons.svg#chevron-left" /></svg></button
-          ><button
-            id="next"
-            title="Next available seat"
-            aria-label="Next available seat"
-          >
-            <svg><use href="assets/icons.svg#chevron-right" /></svg>
-          </button>
-        </div>
-        <button class="primary" id="select"></button>
+      <div class="total">
+        <b></b
+        ><button id="continue" class="primary">
+          Continue
+          <svg aria-hidden="true">
+            <use href="assets/icons.svg#chevron-right" />
+          </svg>
+        </button>
       </div>
     </footer>
-    <dialog aria-labelledby="modalTitle"><div id="content"></div></dialog>
+    <dialog><div id="content"></div></dialog>
     <script type="module" src="app.js"></script>
   </body>
 </html>

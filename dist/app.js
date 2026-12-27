@@ -1,5 +1,5 @@
 import { seats } from './seats.js'
-import { drawView, resize, measurements, snapshot } from './theatre.js'
+import { drawView, resize, measurements } from './theatre.js'
 const $ = (id) => document.getElementById(id)
 const icon = (name) =>
   `<svg aria-hidden="true"><use href="assets/icons.svg#${name}"/></svg>`
@@ -24,7 +24,7 @@ let selected = new Set(),
   look = { x: 0, y: 0 },
   drag,
   frame,
-  zoom
+  position
 let bookings = []
 try {
   const saved = JSON.parse(localStorage.getItem('lumen-tickets') || '[]')
@@ -54,7 +54,7 @@ $('legend').innerHTML = Object.keys(legend)
 for (const s of seats) {
   const b = (s.element = document.createElement('button'))
   b.className = 'seat'
-  b.innerHTML = '<span>' + (s.col + 1) + '</span>' + icon('check')
+  b.innerHTML = '<span>' + (s.col + 1) + '</span>'
   b.style.setProperty('--delay', s.row * 27 + Math.abs(s.col - 8.5) * 7 + 'ms')
   b.onclick = () => openSeat(s)
   b.onpointerenter = (e) => {
@@ -87,15 +87,13 @@ for (const s of seats) {
 }
 function tip(s) {
   const t = $('tooltip')
-  t.textContent =
-    s.id +
-    '  ·  ' +
-    (s.booked ? 'Booked' : selected.has(s.id) ? 'Selected' : money(price))
+  const [dist, angle] = measurements(s)
+  t.textContent = s.id + ' · ' + dist + 'm · ' + angle + '°'
   t.hidden = false
   t.style.left =
     Math.max(
-      58,
-      Math.min(main.offsetWidth - 58, s.map.x - $('map').scrollLeft),
+      70,
+      Math.min($('map').offsetWidth - 70, s.map.x - $('map').scrollLeft),
     ) + 'px'
   t.style.top = s.map.y - s.map.size * 0.55 - 10 + 'px'
 }
@@ -127,56 +125,45 @@ function update() {
     )
     b.setAttribute('aria-pressed', selected.has(s.id))
     b.dataset.state = state
-    b.lastChild.style.display = selected.has(s.id) ? 'block' : 'none'
+    b.classList.toggle('sweetSeat', !s.booked && ['E9', 'E10'].includes(s.id))
   }
   const list = [...selected].join(', ')
   $('selection').textContent = selected.size
     ? selected.size + ' seat' + (selected.size === 1 ? '' : 's')
-    : 'Per seat'
+    : '0 seats'
   $('selection').title = list
   $('label').textContent = selected.size ? list : 'Select your seats'
   $('label').title = list
-  $('hint').lastElementChild.textContent = selected.size
-    ? 'Select more seats or continue'
-    : 'Tap a seat for a 3D preview'
   $('label').classList.toggle('chosen', !!selected.size)
-  document.querySelector('.total b').textContent = money(
-    (selected.size || 1) * price,
-  )
-  $('continue').disabled = !selected.size
-}
-let previousSize = ''
-function fit() {
-  previousSize = main.clientWidth + 'x' + main.clientHeight
-  resize()
-  if (active) drawView(active, look, lens)
+  document.querySelector('.total b').textContent = money(selected.size * price)
+  syncSeat()
 }
 const reduced = matchMedia('(prefers-reduced-motion:reduce)')
-function fly(layer, frames, reverse = false) {
-  const duration = reverse ? 340 : 590
-  const animation = layer.animate(frames, {
-    duration,
-    easing: 'cubic-bezier(.42,0,.25,1)',
-    direction: reverse ? 'reverse' : 'normal',
-  })
-  zoom = animation
-  animation.onfinish = () => {
-    layer.remove()
-    if (zoom === animation) zoom = null
-  }
+function fit() {
+  resize()
+  if (active && main.clientWidth) drawView(active, look, lens)
 }
-function finishZoom() {
-  if (zoom) {
-    zoom.effect.target.remove()
-    zoom.cancel()
-    zoom = null
+function syncSeat() {
+  if (!active || active.booked) {
+    active = seats.find((s) => !s.booked) || seats[80]
+    position = active
+    look = { x: 0, y: 0 }
+    cancelAnimationFrame(frame)
+    fit()
   }
+  preview()
 }
 function preview() {
   const [dist, angle] = measurements(active)
-  document.querySelector('.seatInfo h2').textContent =
-    'Seat ' + active.id + '  ·  ' + money(price)
-  $('stats').innerHTML = dist + ' m to screen<i></i>' + angle + '° view'
+  $('current').textContent = 'Seat ' + active.id
+  $('stats').textContent = '·  ' + dist + 'm  ·  ' + angle + '°'
+  $('seatName').textContent = 'Seat ' + active.id + ' · ₹350'
+  for (const seat of seats)
+    seat.element.classList.toggle('current', seat === active)
+  $('select').disabled = active.booked
+  $('continue').disabled = active.booked && !selected.size
+  $('continue').innerHTML =
+    (selected.size ? 'Continue' : 'Select seat') + icon('chevron-right')
   const remove = selected.has(active.id)
   $('select').textContent = remove ? 'Remove seat' : 'Select seat'
   $('select').classList.toggle('remove', remove)
@@ -189,100 +176,85 @@ function preview() {
   $('next').disabled = !seats.slice(active.index + 1).some((s) => !s.booked)
   $('dragHint').style.opacity = 1
 }
+function mode(value) {
+  document.body.dataset.mode = value
+  for (const b of document.querySelectorAll('button[data-mode]'))
+    b.setAttribute('aria-pressed', b.dataset.mode === value)
+  const inspector = $('select').parentElement
+  if (value === 'view') main.append(inspector)
+  else document.querySelector('aside').append(inspector)
+  fit()
+}
+for (const b of document.querySelectorAll('button[data-mode]'))
+  b.onclick = () => mode(b.dataset.mode)
 function openSeat(s) {
   if (s.booked) return
-  finishZoom()
-  document.body.classList.remove('opening')
-  const { layer, frames } = reduced.matches ? {} : snapshot(s)
-  const surface = $('theatre')
-  surface.classList.remove('leaving')
-  for (const animation of surface.getAnimations()) animation.cancel()
+  $('tooltip').hidden = true
+  if (!reduced.matches && $('map').clientWidth) {
+    const wave = document.createElement('div')
+    wave.className = 'wave'
+    Object.assign(wave.style, {
+      top: s.map.y + 'px',
+      left: s.map.x - $('map').scrollLeft + 'px',
+    })
+    $('chart').append(wave)
+    setTimeout(() => wave.remove(), 640)
+  }
+  const start = position || active
   active = s
   look = { x: 0, y: 0 }
-  $('tooltip').hidden = true
-  document.body.classList.add('view')
-  $('pov').hidden = $('povInfo').hidden = false
-  preview()
-  fit()
-  if (layer) fly(layer, frames)
-  $('back').focus({ preventScroll: true })
-}
-function back() {
-  if (!active) return
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
-  document.body.classList.remove('immersive')
-  cancelAnimationFrame(frame)
-  finishZoom()
-  const s = active
-  for (const animation of $('theatre').getAnimations()) animation.cancel()
-  // Fade the existing compositor layers instead of copying their pixels.
-  const theatre = $('theatre')
-  const transition = theatre.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: reduced.matches ? 0 : 245,
-  })
-  theatre.classList.add('leaving')
-  transition.onfinish = () => theatre.classList.remove('leaving')
-  active = null
-  document.body.classList.remove('view')
-  $('pov').hidden = $('povInfo').hidden = true
-  update()
-  fit()
-  const map = $('map')
-  if (
-    s.map.x - map.scrollLeft < 12 ||
-    s.map.x - map.scrollLeft > map.clientWidth - 12
-  ) {
-    map.scrollLeft = s.map.x - map.clientWidth / 2
-  }
-  const { layer, frames } = reduced.matches ? {} : snapshot(s)
-  if (layer) fly(layer, frames, true)
-  s.element.focus({ preventScroll: true })
-}
-function browse(direction) {
-  let i = active.index + direction
-  while (seats[i]?.booked) i += direction
-  if (!seats[i]) return
-  const start = active
-  active = seats[i]
-  look = { x: 0, y: 0 }
   preview()
   cancelAnimationFrame(frame)
-  finishZoom()
   const now = performance.now()
   function move(time) {
-    const k = reduced.matches ? 1 : Math.min(1, (time - now) / 330)
+    const k = reduced.matches ? 1 : Math.min(1, Math.max(0, time - now) / 570)
     const pos = { ...active }
-    for (const key of ['x', 'y', 'z'])
+    for (const key of ['x', 'y', 'z', 'row'])
       pos[key] = start[key] + (active[key] - start[key]) * k * k * (3 - 2 * k)
-    drawView(pos, look, lens, k < 1)
+    position = pos
+    if (main.clientWidth) drawView(pos, look, lens, k < 1)
     if (k < 1) frame = requestAnimationFrame(move)
   }
   frame = requestAnimationFrame(move)
 }
+function browse(direction) {
+  let i = active.index + direction
+  while (seats[i]?.booked) i += direction
+  if (seats[i]) openSeat(seats[i])
+}
 $('prev').onclick = () => browse(-1)
 $('next').onclick = () => browse(1)
-$('back').onclick = back
 $('select').onclick = () => {
+  if (active.booked) return
   selected.has(active.id) ? selected.delete(active.id) : selected.add(active.id)
-  back()
+  update()
 }
 $('reset').onclick = () => {
   look = { x: 0, y: 0 }
   fit()
 }
+function immersive(on) {
+  document.body.classList.toggle('immersive', on)
+  $('fullscreen').innerHTML =
+    icon(on ? 'minimize' : 'maximize') +
+    '<span>' +
+    (on ? 'Exit Fullscreen' : 'Fullscreen Theater') +
+    '</span>'
+  $('fullscreen').ariaLabel = on ? 'Exit Fullscreen' : 'Fullscreen Theater'
+  fit()
+}
+document.onfullscreenchange = () => immersive(!!document.fullscreenElement)
 $('fullscreen').onclick = async () => {
-  if (document.fullscreenElement) await document.exitFullscreen()
-  else if (document.documentElement.requestFullscreen) {
-    try {
-      await document.documentElement.requestFullscreen()
-    } catch {
-      document.body.classList.toggle('immersive')
-    }
-  } else document.body.classList.toggle('immersive')
+  if (document.fullscreenElement) return document.exitFullscreen()
+  if (document.body.classList.contains('immersive')) return immersive(false)
+  immersive(true)
+  try {
+    await document.documentElement.requestFullscreen()
+  } catch {}
 }
 $('pov').onpointerdown = (e) => {
   if (e.target.closest('button')) return
-  finishZoom()
+  position = active
   for (const animation of $('theatre').getAnimations()) animation.cancel()
   drag = { x: e.clientX, y: e.clientY, look }
   $('pov').setPointerCapture(e.pointerId)
@@ -305,7 +277,7 @@ $('pov').onpointermove = (e) => {
   if (!drag) return
   const f = lens
     ? (main.offsetWidth * lens.distance) / lens.width
-    : Math.min(main.offsetWidth * 0.54, main.offsetHeight * 1.14)
+    : Math.min(main.offsetWidth * 0.59, main.offsetHeight * 0.99)
   pan(
     drag.look.x + (drag.x - e.clientX) / f,
     drag.look.y + (e.clientY - drag.y) / f,
@@ -315,11 +287,15 @@ $('pov').onlostpointercapture = () => {
   drag = null
   $('pov').classList.remove('drag')
   cancelAnimationFrame(frame)
-  if (active) drawView(active, look, lens)
+  if (active && main.clientWidth) drawView(active, look, lens)
 }
 window.onkeydown = (e) => {
   if (!active || modal.open) return
-  if (e.key === 'Escape') back()
+  if (e.defaultPrevented) return
+  if (e.key === 'Escape') {
+    if (document.body.classList.contains('immersive')) immersive(false)
+    else mode('split')
+  }
   if (e.key === 'ArrowLeft') browse(-1)
   if (e.key === 'ArrowRight') browse(1)
 }
@@ -408,6 +384,7 @@ function pass(b) {
  </div></div>`
 }
 $('continue').onclick = () => {
+  if (!selected.size) return $('select').click()
   const order = { ...show, seats: [...selected] }
   dialog(
     'Review booking',
@@ -453,7 +430,8 @@ $('mapZoom').onclick = () => {
     icon(expanded ? 'minus' : 'plus') +
     (expanded ? 'Fit seats' : 'Enlarge seats')
   fit()
-  $('map').scrollLeft = (seats[8].map.x + seats[9].map.x - main.clientWidth) / 2
+  $('map').scrollLeft =
+    (seats[8].map.x + seats[9].map.x - $('map').clientWidth) / 2
 }
 $('map').onscroll = () => {
   $('tooltip').hidden = true
@@ -471,17 +449,11 @@ for (const button of lightControls) {
     if (active) fit()
   }
 }
+active = seats.find((s) => s.id === 'E9')
 update()
-fit()
-if (!reduced.matches) {
-  document.body.classList.add('opening')
-  setTimeout(() => document.body.classList.remove('opening'), 1250)
-}
-// Image decoding may finish after an early click or on a slow connection.
-window.addEventListener('load', () => {
-  if (active) fit()
-})
-new ResizeObserver(() => {
-  const key = main.clientWidth + 'x' + main.clientHeight
-  if (key !== previousSize) fit()
-}).observe(main)
+if (!active.booked && active.id === 'E9') selected.add(active.id)
+update()
+mode('split')
+const observer = new ResizeObserver(fit)
+observer.observe(main)
+observer.observe($('map'))
