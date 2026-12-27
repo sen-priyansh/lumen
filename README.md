@@ -14,4 +14,13 @@ This fictional room is defined in [seats.js](dist/seats.js). It has a flat 14 ×
 
 [theatre.js](dist/theatre.js) projects the room, seats and film plane from the selected seat. Distance is measured to the screen centre. The angle shown is the horizontal span between screen edges in plan view. Calibrate sets the focal length in pixels to the viewport width multiplied by the ratio of eye distance to measured display width. Measure the visible preview width in centimetres. Sit centred and recalibrate after changing window size or orientation.
 
-The projection uses [original generated artwork](artwork.md). Font and icon licenses are included in dist/assets.
+The projection uses [original generated artwork](artwork.md).
+
+## License
+
+Lumen’s source code is available under the [MIT License](LICENSE).
+
+Bundled fonts and icons retain their original licenses.
+
+- [Archivo](dist/assets/archivo-license.txt), [DM Sans](dist/assets/dm-license.txt) and [Manrope](dist/assets/manrope-license.txt) use the SIL Open Font License 1.1.
+- [Lucide icons](dist/assets/lucide-license.txt) include the Lucide and Feather license notices.
